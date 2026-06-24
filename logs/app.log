@@ -1,0 +1,24 @@
+{"level":"info","message":"[OP] OP-2026-001 creada: 531 componentes, Q=1000, S=0.03.","timestamp":"2026-06-20T06:09:02.375Z"}
+{"level":"info","message":"[OP] OP-2026-001 creada: 531 componentes, Q=1500, S=0.03.","timestamp":"2026-06-20T06:18:20.370Z"}
+{"level":"info","message":"[OP] OP-2026-002 creada: 531 componentes, Q=1500, S=0.03.","timestamp":"2026-06-20T06:18:20.663Z"}
+{"level":"info","message":"[OP] OP-2026-001 creada: 531 componentes, Q=2000, S=0.05.","timestamp":"2026-06-20T06:27:16.604Z"}
+{"level":"info","message":"[MAQ] upsert: 13 nuevas, 0 actualizadas.","timestamp":"2026-06-20T06:42:27.723Z"}
+{"level":"info","message":"[OP] OP-2026-001 creada: 531 componentes, Q=1000, S=0.03.","timestamp":"2026-06-20T06:47:26.876Z"}
+{"level":"info","message":"[OP] OP-2026-001 creada: 531 componentes, Q=1000, S=0.03.","timestamp":"2026-06-20T16:28:10.860Z"}
+{"level":"info","message":"[OP] OP-2026-001 creada: 713 componentes, Q=500, S=0.02.","timestamp":"2026-06-21T01:09:41.514Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:45.620Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:45.731Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:45.814Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:45.889Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:45.964Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.026Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.092Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.155Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.221Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.298Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.353Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.501Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.607Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.669Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 500 actualizados.","timestamp":"2026-06-24T18:17:46.731Z"}
+{"level":"info","message":"[PT] upsert: 0 nuevos, 361 actualizados.","timestamp":"2026-06-24T18:17:46.966Z"}

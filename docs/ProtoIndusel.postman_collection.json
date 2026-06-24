@@ -1,0 +1,280 @@
+{
+  "info": {
+    "name": "ProtoIndusel - Procesos",
+    "description": "Pruebas del backend ProtoIndusel (Node + MongoDB). Base: /api/v1. Modulo de procesos en /api/v1/process.\n\nVariables de coleccion: baseUrl, ean, internalCode, quantity, orderNumber, transferId.\n\nFlujo sugerido:\n1) Health.\n2) Estructuras > Listar referencias (toma un internalCode/ean).\n3) Estructuras > Plan + Agendado (FACTIBLE / NO FACTIBLE) para ver la programacion hacia atras por fase y la factibilidad vs hoy.\n4) Ordenes > Crear OP (guarda orderNumber) y luego output/calidad/parada/transferencia.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3016/api/v1" },
+    { "key": "ean", "value": "7706060021667" },
+    { "key": "internalCode", "value": "02166" },
+    { "key": "quantity", "value": "500" },
+    { "key": "orderNumber", "value": "OP-2026-001" },
+    { "key": "transferId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+      }
+    },
+    {
+      "name": "Estructuras (BOM)",
+      "item": [
+        {
+          "name": "Listar referencias",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/process/structures", "host": ["{{baseUrl}}"], "path": ["process", "structures"] }
+          }
+        },
+        {
+          "name": "Obtener estructura (por internalCode)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/process/structure?internalCode={{internalCode}}",
+              "host": ["{{baseUrl}}"], "path": ["process", "structure"],
+              "query": [{ "key": "internalCode", "value": "{{internalCode}}" }]
+            }
+          }
+        },
+        {
+          "name": "Obtener estructura (por EAN)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/process/structure?ean={{ean}}",
+              "host": ["{{baseUrl}}"], "path": ["process", "structure"],
+              "query": [{ "key": "ean", "value": "{{ean}}" }]
+            }
+          }
+        },
+        {
+          "name": "Ruta critica (CPM)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/process/structure/critical-path?internalCode={{internalCode}}&quantity={{quantity}}",
+              "host": ["{{baseUrl}}"], "path": ["process", "structure", "critical-path"],
+              "query": [
+                { "key": "internalCode", "value": "{{internalCode}}" },
+                { "key": "quantity", "value": "{{quantity}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Makespan (recursos finitos)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/structure/makespan", "host": ["{{baseUrl}}"], "path": ["process", "structure", "makespan"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"internalCode\": \"{{internalCode}}\",\n  \"quantity\": {{quantity}},\n  \"scrap\": 0.02,\n  \"hoursPerDay\": 14.5,\n  \"capacities\": { \"PH\": 28, \"PT\": 30, \"PD\": 7 }\n}"
+            }
+          }
+        },
+        {
+          "name": "Plan + Agendado por fase (FACTIBLE)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/structure/schedule", "host": ["{{baseUrl}}"], "path": ["process", "structure", "schedule"] },
+            "description": "Agendado hacia atras por macro-fase (Crudo -> Acabados -> Subensamble -> Ensamble). 'now' es el dia actual (el inicio nunca puede ser anterior). Con esta fecha lejana debe devolver feasibility.feasible = true.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"internalCode\": \"{{internalCode}}\",\n  \"quantity\": {{quantity}},\n  \"scrap\": 0.02,\n  \"useMachines\": true,\n  \"now\": \"20/06/2026 08:00\",\n  \"dueDate\": \"30/10/2026 18:00\",\n  \"calendar\": { \"hoursPerDay\": 14.5 }\n}"
+            }
+          }
+        },
+        {
+          "name": "Plan + Agendado por fase (NO FACTIBLE)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/structure/schedule", "host": ["{{baseUrl}}"], "path": ["process", "structure", "schedule"] },
+            "description": "Misma orden con fecha de entrega demasiado proxima: feasibility.feasible = false, con dias requeridos vs disponibles, deficit y la fecha mas temprana posible (earliestDueDate).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"internalCode\": \"{{internalCode}}\",\n  \"quantity\": {{quantity}},\n  \"scrap\": 0.02,\n  \"useMachines\": true,\n  \"now\": \"20/06/2026 08:00\",\n  \"dueDate\": \"30/06/2026 18:00\",\n  \"calendar\": { \"hoursPerDay\": 14.5 }\n}"
+            }
+          }
+        },
+        {
+          "name": "Plan (sin fecha objetivo) - dias requeridos",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/structure/schedule", "host": ["{{baseUrl}}"], "path": ["process", "structure", "schedule"] },
+            "description": "Sin dueDate: las fechas quedan en null pero feasibility.requiredDays y earliestDueDate indican cuanto se requiere y la entrega mas temprana posible si arranca hoy.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"internalCode\": \"{{internalCode}}\",\n  \"quantity\": {{quantity}},\n  \"scrap\": 0.02,\n  \"useMachines\": true,\n  \"now\": \"20/06/2026 08:00\",\n  \"calendar\": { \"hoursPerDay\": 14.5 }\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Maquinas",
+      "item": [
+        {
+          "name": "Cargar maquinas (bulk)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/machines", "host": ["{{baseUrl}}"], "path": ["process", "machines"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"machines\": [\n    { \"machineCode\": \"PH-140\", \"centerCode\": \"PH\", \"centerName\": \"PRENSAS HIDRAULICAS\", \"machineName\": \"Maquina 140\", \"type\": \"HIDRAULICAS\", \"capacity\": 1, \"status\": true },\n    { \"machineCode\": \"PT-129\", \"centerCode\": \"PT\", \"centerName\": \"PRENSAS TROQUELADORAS\", \"capacity\": 1, \"status\": true }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar maquinas",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/process/machines?centerCode=PH&status=true",
+              "host": ["{{baseUrl}}"], "path": ["process", "machines"],
+              "query": [
+                { "key": "centerCode", "value": "PH" },
+                { "key": "status", "value": "true" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ordenes de produccion",
+      "item": [
+        {
+          "name": "Crear orden (OP)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "if (j.ok && j.data && j.data.orderNumber) {",
+                  "  pm.collectionVariables.set('orderNumber', j.data.orderNumber);",
+                  "  console.log('orderNumber =', j.data.orderNumber);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/orders", "host": ["{{baseUrl}}"], "path": ["process", "orders"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"internalCode\": \"{{internalCode}}\",\n  \"quantity\": {{quantity}},\n  \"scrap\": 0.02,\n  \"requestedDate\": \"30/10/2026 18:00\",\n  \"createdBy\": { \"uid\": \"u123\", \"userApp\": \"jefe_prod\", \"name\": \"Jefe Produccion\" }\n}"
+            }
+          }
+        },
+        {
+          "name": "Listar ordenes",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/process/orders?status=in_progress",
+              "host": ["{{baseUrl}}"], "path": ["process", "orders"],
+              "query": [{ "key": "status", "value": "in_progress", "disabled": true }]
+            }
+          }
+        },
+        {
+          "name": "Obtener orden + tablero",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/process/orders/{{orderNumber}}", "host": ["{{baseUrl}}"], "path": ["process", "orders", "{{orderNumber}}"] }
+          }
+        },
+        {
+          "name": "Registrar produccion (operario)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/orders/output", "host": ["{{baseUrl}}"], "path": ["process", "orders", "output"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderNumber\": \"{{orderNumber}}\",\n  \"partCode\": \"0100-600119\",\n  \"warehouseCode\": \"CR\",\n  \"producedQuantity\": 480,\n  \"scrapReal\": 5,\n  \"startTime\": \"20/06/2026 08:00\",\n  \"endTime\": \"20/06/2026 11:30\",\n  \"operator\": { \"uid\": \"op1\", \"userApp\": \"op_corte\", \"name\": \"Operario Corte\" }\n}"
+            }
+          }
+        },
+        {
+          "name": "Registrar rechazo de Calidad",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/orders/quality", "host": ["{{baseUrl}}"], "path": ["process", "orders", "quality"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderNumber\": \"{{orderNumber}}\",\n  \"partCode\": \"0100-600119\",\n  \"node\": \"CR\",\n  \"rejectedQuantity\": 8,\n  \"defectType\": \"DOBLEZ_FUERA_TOLERANCIA\",\n  \"disposition\": \"REPROCESO\",\n  \"observation\": \"Lote con rebaba en corte\",\n  \"reportedBy\": { \"userApp\": \"insp_calidad\", \"name\": \"Inspector Calidad\" }\n}"
+            }
+          }
+        },
+        {
+          "name": "Registrar parada de maquina",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/orders/downtime", "host": ["{{baseUrl}}"], "path": ["process", "orders", "downtime"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderNumber\": \"{{orderNumber}}\",\n  \"node\": \"PH\",\n  \"machineCode\": \"PH-140\",\n  \"reason\": \"MANTENIMIENTO_CORRECTIVO\",\n  \"startTime\": \"21/06/2026 09:00\",\n  \"endTime\": \"21/06/2026 13:00\",\n  \"reportedBy\": { \"userApp\": \"sup_prensas\", \"name\": \"Supervisor Prensas\" }\n}"
+            }
+          }
+        },
+        {
+          "name": "Emitir transferencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const j = pm.response.json();",
+                  "const t = j && j.data ? (j.data.transferId || j.data._id) : null;",
+                  "if (j.ok && t) {",
+                  "  pm.collectionVariables.set('transferId', t);",
+                  "  console.log('transferId =', t);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/orders/transfer", "host": ["{{baseUrl}}"], "path": ["process", "orders", "transfer"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderNumber\": \"{{orderNumber}}\",\n  \"partCode\": \"0100-600119\",\n  \"fromNode\": \"CR\",\n  \"toNode\": \"PH\",\n  \"sentQuantity\": 472,\n  \"sentBy\": { \"userApp\": \"op_corte\" }\n}"
+            }
+          }
+        },
+        {
+          "name": "Confirmar recepcion (handshake)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{baseUrl}}/process/orders/transfer/confirm", "host": ["{{baseUrl}}"], "path": ["process", "orders", "transfer", "confirm"] },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderNumber\": \"{{orderNumber}}\",\n  \"transferId\": \"{{transferId}}\",\n  \"receivedQuantity\": 470,\n  \"receivedBy\": { \"userApp\": \"op_prensas\" }\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

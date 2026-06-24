@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(kill 1363)",
+      "Bash(NODE_ENV=dev node -e \"const m=require\\('mongoose'\\);const env=require\\('./src/utils/config'\\);const PO=require\\('./src/process/model/productionOrder'\\);\\(async\\(\\)=>{await m.connect\\(env.MONGO_URL\\);const d=await PO.deleteMany\\({}\\);console.log\\('OPs de prueba borradas:',d.deletedCount\\);await m.disconnect\\(\\);}\\)\\(\\);\")",
+      "Bash(NODE_ENV=dev node -e ' *)",
+      "Bash(kill 1089)",
+      "Bash(kill 224)",
+      "Bash(rm -f logs/srv.log)",
+      "Bash(grep -ivE \"Portafolio|^total|^d.*\\\\.$\")",
+      "Bash(python -c ' *)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{d.trim\\(\\).split\\('\\\\n'\\).forEach\\(l=>{try{const j=JSON.parse\\(l\\);console.log\\(j.message,'\\\\n ',\\(j.stack||''\\).split\\('\\\\n'\\).slice\\(0,3\\).join\\('\\\\n  '\\)\\)}catch\\(e\\){console.log\\(l\\)}}\\)}\\)\")",
+      "Bash(NODE_ENV=dev node -e \"const m=require\\('mongoose'\\);const env=require\\('./src/utils/config'\\);const PS=require\\('./src/process/model/productStructure'\\);\\(async\\(\\)=>{await m.connect\\(env.MONGO_URL\\);const d=await PS.findOne\\({internalCode:'01164'}\\).select\\('ean internalCode reference'\\).lean\\(\\);console.log\\(JSON.stringify\\(d\\)\\);const cr=await PS.findOne\\({internalCode:'01164'}\\).lean\\(\\);const ej=cr.bom.find\\(l=>l.warehouseCode==='CR'\\);console.log\\('partCode CR ejemplo:',ej.partCode,'| nextNode:',ej.nextNode\\);await m.disconnect\\(\\);}\\)\\(\\);\")",
+      "Bash(NODE_ENV=dev node -e \"const m=require\\('mongoose'\\);const env=require\\('./src/utils/config'\\);const PS=require\\('./src/process/model/productStructure'\\);\\(async\\(\\)=>{await m.connect\\(env.MONGO_URL\\);const cr=await PS.findOne\\({internalCode:'01164'}\\).lean\\(\\);const ej=cr.bom.find\\(l=>l.warehouseCode==='CR'\\);console.log\\('CR ej -> productCode:',ej.productCode,'| name:',ej.name.slice\\(0,30\\),'| nextNode:',ej.nextNode\\);await m.disconnect\\(\\);}\\)\\(\\);\")",
+      "Bash(node -e \"JSON.parse\\(require\\('fs'\\).readFileSync\\('docs/ProtoIndusel.postman_collection.json','utf8'\\)\\);console.log\\('Postman collection JSON valido'\\)\")"
+    ]
+  }
+}
