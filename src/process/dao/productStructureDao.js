@@ -13,6 +13,56 @@ const {
     workingHoursBetween,
 } = require('../../utils/dateTime');
 const { resolveNodeResources } = require('./machineDao');
+const { resolveNodeLabor } = require('./workforceDao');
+const { getTotalTimeMap } = require('./pieceTimeDao');
+const { resolveNodeAvailability, previousMonthOf } = require('./absenteeismDao');
+const { buildPredictiveAnalysis } = require('../helpers/predictiveAnalysis');
+
+/**
+ * Enriquece el standardTime (Tiempo MO del BOM) con el tiempo real por operacion de
+ * pieceTimes (totalTimeH), cruzando por productCode. Donde no hay match en pieceTimes,
+ * conserva el standardTime del BOM (cobertura 100%). Devuelve un BOM nuevo (no muta) y
+ * un resumen de cobertura para mostrar en el front.
+ *
+ * @param {Array} bom
+ * @returns {Promise<{bom:Array, timeSource:object}>}
+ */
+const enrichBomWithPieceTimes = async (bom = []) => {
+    const codes = bom.map((l) => l.productCode).filter(Boolean);
+    const ptMap = await getTotalTimeMap(codes);
+
+    let enriched = 0; let fallback = 0; let changed = 0;
+    let stdSum = 0; let newSum = 0;
+    const newBom = bom.map((l) => {
+        const std = Number(l.standardTime) || 0;
+        stdSum += std;
+        const hit = l.productCode ? ptMap[l.productCode] : null;
+        if (hit) {
+            enriched += 1;
+            const pt = Number(hit.timeH) || 0;
+            if (Math.abs(pt - std) > 1e-9) changed += 1;
+            newSum += pt;
+            return { ...l, standardTime: pt, timeSource: 'pieceTimes' };
+        }
+        fallback += 1;
+        newSum += std;
+        return { ...l, timeSource: 'bom' };
+    });
+
+    return {
+        bom: newBom,
+        timeSource: {
+            mode: 'pieceTimes+bomFallback',
+            lines: bom.length,
+            enrichedFromPieceTimes: enriched,
+            changedVsBom: changed,
+            fallbackToBom: fallback,
+            coveragePct: bom.length ? Number((100 * enriched / bom.length).toFixed(1)) : 0,
+            unitTimeBom: Number(stdSum.toFixed(6)),
+            unitTimePieceTimes: Number(newSum.toFixed(6)),
+        },
+    };
+};
 
 /**
  * Segmenta un EAN-13 en sus partes (convencion Indusel).
@@ -230,18 +280,102 @@ const planScheduleDAO = async (input = {}) => {
         if (!structRes.ok) return structRes;
         const s = structRes.data;
 
-        const cpm = computeCriticalPath(s.bom || [], { quantity });
+        // Tiempo por operacion: por defecto el standardTime (Tiempo MO) del BOM.
+        // Con usePieceTimes, se enriquece con el tiempo real de pieceTimes (totalTimeH)
+        // cruzando por productCode, conservando el standardTime donde no haya match.
+        let bom = s.bom || [];
+        let timeSource = { mode: 'bom', lines: bom.length };
+        if (input.usePieceTimes) {
+            const enr = await enrichBomWithPieceTimes(bom);
+            bom = enr.bom;
+            timeSource = enr.timeSource;
+        }
 
-        // Capacidad y disponibilidad por nodo: explicita > derivada de maquinas > default.
+        const cpm = computeCriticalPath(bom, { quantity });
+
+        // Capacidad y disponibilidad por nodo.
+        //   - Si viene capacities explicito en el input, manda (override total).
+        //   - Si no, se deriva de los recursos: maquinas (useMachines) y/o mano de obra
+        //     (useWorkforce). Cuando ambos aplican en un nodo, la capacidad efectiva es
+        //     min(maquinas, operarios): el recurso mas escaso limita las estaciones en paralelo.
         let capacities = input.capacities || {};
         let availability = input.availability || {};
-        let capacitySource = input.capacities ? 'explicit' : 'default';
-        if (!input.capacities && input.useMachines) {
-            const res = await resolveNodeResources(cpm.nodeLoad);
-            capacities = res.capacities;
-            // No sobreescribir disponibilidad explicita si vino en el input.
-            if (!input.availability) availability = res.availability;
-            capacitySource = 'machines';
+        let machineCapacities = {};
+        let laborCapacities = {};
+        let resourceBreakdown = [];
+        let capacitySource;
+        let absenteeism = null;   // { period, detail } cuando useAbsenteeism
+
+        if (input.capacities) {
+            capacitySource = 'explicit';
+        } else {
+            let machineAvailability = {};
+            if (input.useMachines) {
+                const res = await resolveNodeResources(cpm.nodeLoad);
+                machineCapacities = res.capacities;
+                machineAvailability = res.availability;
+            }
+            if (input.useWorkforce) {
+                const wf = await resolveNodeLabor(cpm.nodeLoad);
+                laborCapacities = wf.laborCapacity;
+            }
+
+            // Disponibilidad de M.O. por ausentismo del mes anterior (factor 0..1 por nodo).
+            let laborAvailability = {};
+            if (input.useAbsenteeism) {
+                const refMonth = input.absenteeismMonth || previousMonthOf(dueDate || input.now);
+                const ab = await resolveNodeAvailability(cpm.nodeLoad, refMonth);
+                laborAvailability = ab.availability;
+                absenteeism = { period: ab.period, detail: ab.detail };
+            }
+
+            // Capacidad efectiva por nodo = min de los recursos presentes (o el unico que exista).
+            const codes = new Set([...Object.keys(machineCapacities), ...Object.keys(laborCapacities)]);
+            for (const code of codes) {
+                const m = Number(machineCapacities[code]) || 0;
+                const l = Number(laborCapacities[code]) || 0;
+                capacities[code] = (m > 0 && l > 0) ? Math.min(m, l) : (m > 0 ? m : l);
+            }
+
+            capacitySource = (input.useMachines && input.useWorkforce) ? 'machines+workforce'
+                : input.useWorkforce ? 'workforce'
+                : input.useMachines ? 'machines'
+                : 'default';
+            if (input.useAbsenteeism) capacitySource += '+absenteeism';
+
+            // Desglose por nodo: que recurso limita y la disponibilidad aplicada.
+            // La disponibilidad del nodo = la del recurso que lo limita: maquina -> disponib.
+            // de maquina; personal/sin datos -> disponib. por ausentismo (default 1 si no hay).
+            resourceBreakdown = (cpm.nodeLoad || []).map((n) => {
+                const code = n.warehouseCode;
+                const m = Number(machineCapacities[code]) || 0;
+                const l = Number(laborCapacities[code]) || 0;
+                const effective = capacities[code] > 0 ? capacities[code] : 1;
+                let binding;
+                if (m > 0 && l > 0) binding = m < l ? 'machine' : (l < m ? 'labor' : 'machine=labor');
+                else if (m > 0) binding = 'machine';
+                else if (l > 0) binding = 'labor';
+                else binding = 'default';
+
+                const machineAv = machineAvailability[code];
+                const laborAv = laborAvailability[code];
+                let nodeAv;
+                if (input.availability && input.availability[code] != null) nodeAv = input.availability[code];
+                else if (binding === 'machine') nodeAv = machineAv != null ? machineAv : 1;
+                else nodeAv = laborAv != null ? laborAv : (machineAv != null ? machineAv : 1);
+                availability[code] = nodeAv;
+
+                return {
+                    warehouseCode: code,
+                    warehouseName: n.warehouseName,
+                    machineCapacity: m || null,
+                    laborCapacity: l || null,
+                    effectiveCapacity: effective,
+                    binding,
+                    availability: Number(nodeAv.toFixed(3)),
+                    laborAvailability: laborAv != null ? Number(laborAv.toFixed(3)) : null,
+                };
+            });
         }
         const qualityRate = input.qualityRate || {};  // tasa de rechazo de Calidad por nodo (what-if)
 
@@ -256,6 +390,11 @@ const planScheduleDAO = async (input = {}) => {
         // Factibilidad: el inicio NUNCA puede ser anterior al dia actual.
         const feasibility = buildFeasibility({ schedule, dueDate, now: input.now, calendar: resolvedCal });
 
+        // Analisis predictivo del escenario: puntos criticos, inconsistencias y observaciones.
+        const predictiveAnalysis = buildPredictiveAnalysis({
+            makespan, resourceBreakdown, timeSource, feasibility, capacitySource, absenteeism,
+        });
+
         return {
             ok: true,
             msg: 'Plan calculado.',
@@ -266,6 +405,10 @@ const planScheduleDAO = async (input = {}) => {
                 productName: s.productName,
                 quantity: makespan.quantity,
                 capacitySource,
+                timeSource,
+                resourceBreakdown,
+                absenteeism,
+                predictiveAnalysis,
                 criticalPath: { unitTime: cpm.unitTime, totalTime: cpm.totalTime, branches: cpm.branches, path: cpm.path },
                 makespan,
                 schedule,
@@ -287,4 +430,5 @@ module.exports = {
     getCriticalPathDAO,
     estimateMakespanDAO,
     planScheduleDAO,
+    enrichBomWithPieceTimes,
 };

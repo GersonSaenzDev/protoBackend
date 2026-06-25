@@ -224,8 +224,13 @@ const run = async () => {
     console.log('Desconectado. Proceso terminado.');
 };
 
-run().catch(async (err) => {
-    console.error('Fallo critico del importador:', err);
-    try { await mongoose.disconnect(); } catch (_) { /* noop */ }
-    process.exit(1);
-});
+// Solo auto-ejecuta la carga cuando se invoca como script (no al require()).
+if (require.main === module) {
+    run().catch(async (err) => {
+        console.error('Fallo critico del importador:', err);
+        try { await mongoose.disconnect(); } catch (_) { /* noop */ }
+        process.exit(1);
+    });
+}
+
+module.exports = { parseSheet, cellText, cellNum, fmtDate };

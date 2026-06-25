@@ -13,6 +13,9 @@ const {
     listPieceTimesDAO,
     getPieceTimeDAO,
 } = require('../dao/pieceTimeDao');
+const { upsertWorkforceDAO, listWorkforceDAO } = require('../dao/workforceDao');
+const { getAbsenteeismSummaryDAO } = require('../dao/absenteeismDao');
+const { planMonthDAO } = require('../dao/productionPlanningDao');
 const {
     createProductionOrderDAO,
     registerNodeOutputDAO,
@@ -154,6 +157,58 @@ const getPieceTime = async (req, res) => {
 };
 
 // ====================================================================
+// Mano de obra (capacidad de personal por nodo)
+// ====================================================================
+
+// POST /workforce  body: [ {warehouseCode, headcount, ...} ]  o  { workforce:[...] }
+const loadWorkforce = async (req, res) => {
+    try {
+        const dateCreate = getDateTimeCO();
+        const items = Array.isArray(req.body) ? req.body : (req.body.workforce || []);
+        const result = await upsertWorkforceDAO(items, dateCreate);
+        return res.status(result.ok ? 201 : 400).json(result);
+    } catch (error) {
+        return res.status(500).json({ ok: false, msg: 'CTRL-23: Error al cargar mano de obra.' });
+    }
+};
+
+// GET /workforce?warehouseCode=&area=&status=
+const getWorkforce = async (req, res) => {
+    try {
+        const filter = {
+            warehouseCode: req.query.warehouseCode,
+            area: req.query.area,
+            status: req.query.status,
+        };
+        const result = await listWorkforceDAO(filter);
+        return res.status(result.ok ? 200 : 400).json(result);
+    } catch (error) {
+        return res.status(500).json({ ok: false, msg: 'CTRL-24: Error al listar mano de obra.' });
+    }
+};
+
+// GET /absenteeism?period=MM/YYYY  -> resumen de ausentismo por nodo y totales del mes
+const getAbsenteeism = async (req, res) => {
+    try {
+        const result = await getAbsenteeismSummaryDAO(req.query.period);
+        return res.status(result.ok ? 200 : 400).json(result);
+    } catch (error) {
+        return res.status(500).json({ ok: false, msg: 'CTRL-25: Error al consultar el ausentismo.' });
+    }
+};
+
+// POST /plan-month  body: { planningMonth, planningYear, assemblyLine?, useMachines?, useWorkforce?, usePieceTimes?, useAbsenteeism?, scrap?, calendar?, now? }
+// Fase 2: planeacion multi-referencia del mes (agendado hacia atras por lote + contencion por nodo + datos Gantt).
+const planMonth = async (req, res) => {
+    try {
+        const result = await planMonthDAO(req.body);
+        return res.status(result.ok ? 200 : 400).json(result);
+    } catch (error) {
+        return res.status(500).json({ ok: false, msg: 'CTRL-26: Error al calcular el plan mensual.' });
+    }
+};
+
+// ====================================================================
 // Ordenes de produccion
 // ====================================================================
 
@@ -254,6 +309,10 @@ module.exports = {
     loadPieceTimes,
     getPieceTimes,
     getPieceTime,
+    loadWorkforce,
+    getWorkforce,
+    getAbsenteeism,
+    planMonth,
     createOrder,
     getOrders,
     getOrder,

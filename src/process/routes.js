@@ -12,6 +12,10 @@ const {
     loadPieceTimes,
     getPieceTimes,
     getPieceTime,
+    loadWorkforce,
+    getWorkforce,
+    getAbsenteeism,
+    planMonth,
     createOrder,
     getOrders,
     getOrder,
@@ -39,6 +43,16 @@ router.get('/machines', [], getMachines);              // ?centerCode= ?status=
 router.post('/piece-times', [], loadPieceTimes);       // carga masiva de tiempos de piezas
 router.get('/piece-times', [], getPieceTimes);         // ?warehouseCode= ?inventoryType= ?productCode= ?withTasks= ?limit=
 router.get('/piece-times/:productCode', [], getPieceTime); // documento completo de un producto
+
+// --- Mano de obra (capacidad de personal por nodo) ---
+router.post('/workforce', [], loadWorkforce);          // carga/override manual de mano de obra por nodo
+router.get('/workforce', [], getWorkforce);            // ?warehouseCode= ?area= ?status=
+
+// --- Ausentismo / disponibilidad (mes anterior) ---
+router.get('/absenteeism', [], getAbsenteeism);        // ?period=MM/YYYY  (resumen por nodo + totales)
+
+// --- Fase 2: planeacion multi-referencia del mes ---
+router.post('/plan-month', [], planMonth);             // agendado hacia atras del mes + contencion + Gantt
 
 // --- Ordenes de produccion ---
 router.post('/orders', [], createOrder);               // crear OP (explosion de materiales)

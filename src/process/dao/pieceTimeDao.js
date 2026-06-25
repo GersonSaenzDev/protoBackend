@@ -148,8 +148,27 @@ const getPieceTimeDAO = async (productCode) => {
     }
 };
 
+/**
+ * Mapa productCode -> { timeH, timeM } a partir de pieceTimes, para los codigos pedidos.
+ * Sirve para enriquecer el standardTime del BOM con el tiempo real por operacion.
+ * @param {string[]} productCodes
+ * @returns {Promise<Object<string,{timeH:number, timeM:number, taskCount:number}>>}
+ */
+const getTotalTimeMap = async (productCodes = []) => {
+    const codes = [...new Set((productCodes || []).map((c) => String(c || '').trim()).filter(Boolean))];
+    if (codes.length === 0) return {};
+    const rows = await pieceTime.find({ productCode: { $in: codes } })
+        .select('productCode totalTimeH totalTimeM taskCount').lean();
+    const map = {};
+    for (const r of rows) {
+        map[r.productCode] = { timeH: r.totalTimeH || 0, timeM: r.totalTimeM || 0, taskCount: r.taskCount || 0 };
+    }
+    return map;
+};
+
 module.exports = {
     upsertPieceTimesDAO,
     listPieceTimesDAO,
     getPieceTimeDAO,
+    getTotalTimeMap,
 };

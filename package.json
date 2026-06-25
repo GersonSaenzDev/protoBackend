@@ -10,7 +10,10 @@
     "import:bom": "cross-env NODE_ENV=dev node src/global/importadorEstructuras.js",
     "import:maq": "cross-env NODE_ENV=dev node src/global/importadorMaquinas.js",
     "import:tiempos": "cross-env NODE_ENV=dev node src/global/importadorTiempos.js",
-    "import:tiempos:api": "cross-env NODE_ENV=dev node src/global/cargaTiemposApi.js"
+    "import:tiempos:api": "cross-env NODE_ENV=dev node src/global/cargaTiemposApi.js",
+    "import:nomina": "cross-env NODE_ENV=dev node src/global/importadorNomina.js",
+    "import:ausentismo": "cross-env NODE_ENV=dev node src/global/importadorAusentismo.js",
+    "import:export": "cross-env NODE_ENV=dev node src/global/importadorExportaciones.js"
   },
   "keywords": [],
   "author": "",
